@@ -1,0 +1,49 @@
+name: Lumen Deterministic CI Gate
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 2 * * 0" # Weekly Sunday 10:00 Beijing Time health sweep
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Cross-Platform Gate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Pandoc (for LaTeX -> Word sync tests)
+        uses: r-lib/actions/setup-pandoc@v2
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt -r requirements-publishing.txt
+
+      - name: Run unified cross-platform verification gate
+        run: python -B scripts/check.py

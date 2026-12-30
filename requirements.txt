@@ -1,0 +1,5 @@
+fastapi>=0.111
+uvicorn>=0.30
+pydantic>=2.7
+# Optional native desktop window wrapper (browser mode via `python run_hub.py` works without it)
+pywebview>=5.0

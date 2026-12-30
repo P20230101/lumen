@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+data/*.sqlite3
+data/*.sqlite3-wal
+data/*.sqlite3-shm
+data/backups/
+data/edge_app_profile/
+data/desktop_launch.log
+dist/
+build/
+.venv/
+venv/
+*.tmp
+*.log

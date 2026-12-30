@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Research Hub Studio</title>
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="#0D1117"/>
+  <path d="M128 106.43 L200 148 L128 189.57 L56 148 Z" fill="#FFFFFF"/>
+  <path d="M128 86.43 L200 128 L128 169.57 L56 128 Z" fill="#0D1117"/>
+  <path d="M128 66.43 L200 108 L128 149.57 L56 108 Z" fill="#FFFFFF"/>
+  <path d="M128 90.68 L158 108 L128 125.32 L98 108 Z" fill="#0D1117"/>
+  <rect x="178" y="46" width="28" height="28" rx="8" fill="#38BDF8"/>
+</svg>

@@ -13,6 +13,12 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 GATES_DIR = ROOT / "scripts" / "paper_gates"
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 
 
 def _emit(payload: dict[str, Any], as_json: bool) -> int:

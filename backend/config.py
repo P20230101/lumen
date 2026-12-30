@@ -7,7 +7,7 @@ from pathlib import Path
 import stat
 import sys
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 APP_TITLE = "Lumen"
 DEFAULT_HOST = os.environ.get("LUMEN_HOST", "127.0.0.1").strip() or "127.0.0.1"
 DEFAULT_PORT = int(os.environ.get("LUMEN_PORT", "8766") or "8766")

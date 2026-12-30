@@ -53,6 +53,12 @@ def _run_smoke_test() -> int:
 
 def main(argv: list[str] | None = None) -> None:
     multiprocessing.freeze_support()
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     is_frozen = bool(getattr(sys, "frozen", False))
     parser = argparse.ArgumentParser(description="Launch Lumen personal research & learning studio.")
     parser.add_argument("--host", default=os.environ.get("LUMEN_HOST", "127.0.0.1"))

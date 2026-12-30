@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lumen-studio"
-version = "1.1.0"
+version = "1.1.1"
 description = "Offline-first, zero-discipline-coupling personal research studio, 0-to-publish LaTeX/Word toolkit, and agent-first headless CLI."
 readme = "README.md"
 requires-python = ">=3.10"

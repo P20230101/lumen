@@ -113,7 +113,7 @@ jobs:
         run: |
           mkdir -p out
           cp LICENSE README.md README_ZH.md dist/Lumen/
-          OUT="out/Lumen-${REL_TAG}-${PLAT}-portable.${EXT}"
+          export OUT="out/Lumen-${REL_TAG}-${PLAT}-portable.${EXT}"
           if [ "$EXT" = "zip" ]; then
             python -B -c "import shutil, os; shutil.make_archive(os.environ['OUT'][:-4], 'zip', 'dist', 'Lumen')"
           else

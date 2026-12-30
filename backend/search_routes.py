@@ -26,7 +26,7 @@ _TODO_DONE_RE = re.compile(r"^\s*-\s*\[[xX]\]\s+(.+)$")
 
 class MountCreateReq(BaseModel):
     label: str = Field(..., min_length=1, max_length=80)
-    path: str = Field(..., min_length=2, max_length=400)
+    path: str = Field(..., min_length=1, max_length=400)
     kind: str = Field(default="files", pattern="^(files|project_kit)$")
 
     @field_validator("label", "path")

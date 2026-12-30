@@ -280,9 +280,11 @@ def test_url_sanitizer_blocks_alt_ipv4_cgnat_and_utf16_dtd(monkeypatch) -> None:
 
 
 def test_os_sensitive_paths_ipv6_url_and_bundled_paper_gates(tmp_path: Path, monkeypatch) -> None:
+    import os
     import run_hub
     from backend import workflow_routes
-    assert config.is_sensitive_or_os_root(Path(r"C:\Program Files (x86)")) is True
+    sensitive_target = Path(r"C:\Program Files (x86)") if os.name == "nt" else Path("/etc")
+    assert config.is_sensitive_or_os_root(sensitive_target) is True
     assert run_hub._format_url("::1", 8766) == "http://[::1]:8766/"
     monkeypatch.delenv("LUMEN_GATE_SCRIPTS_DIR", raising=False)
     sdir = workflow_routes._find_gate_scripts_dir()

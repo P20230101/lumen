@@ -107,7 +107,7 @@ def _step_offline_and_hygiene() -> None:
             print(f"[FAIL] Missing required directory: {req_dir.relative_to(ROOT).as_posix()}")
             sys.exit(1)
 
-    for req_file in ("LICENSE", "SECURITY.md", "CONTRIBUTING.md", "README.md"):
+    for req_file in ("LICENSE", "SECURITY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "README.md", "README_ZH.md", "pyproject.toml"):
         if not (ROOT / req_file).is_file():
             print(f"[FAIL] Missing open-source governance file: {req_file}")
             sys.exit(1)

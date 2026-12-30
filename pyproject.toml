@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lumen-studio"
+version = "1.1.0"
+description = "Offline-first, zero-discipline-coupling personal research studio, 0-to-publish LaTeX/Word toolkit, and agent-first headless CLI."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "P20230101", email = "P20230101@users.noreply.github.com" }]
+keywords = ["offline-first", "local-first", "research", "academic-writing", "latex", "sqlite", "fastapi", "cli"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "fastapi>=0.111",
+    "uvicorn>=0.30",
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+desktop = ["pywebview>=5.0"]
+publishing = ["python-docx>=1.1", "matplotlib>=3.8", "numpy>=1.26"]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[project.urls]
+Homepage = "https://github.com/P20230101/lumen"
+Repository = "https://github.com/P20230101/lumen"
+Issues = "https://github.com/P20230101/lumen/issues"
+Changelog = "https://github.com/P20230101/lumen/blob/main/CHANGELOG.md"
+
+[project.scripts]
+lumen = "lumen_cli:main"
+lumen-web = "run_hub:main"
+
+[tool.setuptools]
+py-modules = ["lumen_cli", "run_hub"]
+
+[tool.setuptools.packages.find]
+include = ["backend*"]

@@ -1,4 +1,4 @@
-"""Research Hub Studio v1.0.0 — Standalone FastAPI Application (Zero External CDN)."""
+"""Lumen v1.1.0 — Standalone Offline-First FastAPI Application (Zero External CDN)."""
 from __future__ import annotations
 
 from typing import Any
@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import backup_routes
 from . import config
+from . import demo_seed
 from . import feed_routes
 from . import plans_routes
 from . import prefs_routes
@@ -31,6 +32,7 @@ app.include_router(feed_routes.router)
 app.include_router(search_routes.router)
 app.include_router(prefs_routes.router)
 app.include_router(backup_routes.router)
+app.include_router(demo_seed.router)
 app.include_router(workflow_routes.router)
 
 _vendor_vue = config.FRONTEND_DIR / "vendor" / "vue.global.prod.js"

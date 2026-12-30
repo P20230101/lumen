@@ -1,0 +1,59 @@
+name: Bug Report
+description: Report a bug, crash, or unexpected behavior in Lumen
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report an issue! Please strip any personal file paths or private notes before pasting logs.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear and concise description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `lumen serve --demo` (or launch `Lumen.exe`)
+        2. Click '...'
+        3. See error
+    validations:
+      required: true
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: How did you install Lumen?
+      options:
+        - Standalone Portable Binary (Windows / macOS / Linux)
+        - pip / pyproject.toml (`lumen` CLI)
+        - Source clone (`start_lumen.bat` / `start_lumen.sh` / `python run_hub.py`)
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11 / 10
+        - macOS (Apple Silicon / Intel)
+        - Linux (Ubuntu / Debian / Arch / WSL)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lumen & Python Version
+      placeholder: e.g. Lumen v1.1.0, Python 3.12 (or Portable binary)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or browser console output
+      render: shell
+    validations:
+      required: false

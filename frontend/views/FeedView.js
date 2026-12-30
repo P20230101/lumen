@@ -1,5 +1,6 @@
 /* FeedView — Research Topics, Latest Papers, Last-Seen Anchor, Inline Reading Notes & Delete */
-import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api.js?v=1.0.0";
+import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api.js?v=1.1.0";
+import { t, uiLocale } from "../lib/i18n.js?v=1.1.0";
 
 const { ref, watch } = window.Vue;
 
@@ -73,7 +74,12 @@ export default {
       try {
         const res = await apiPost("/api/feed/refresh", {});
         await load(); emit("changed");
-        emit("toast", `更新完成：新增 ${res.added} 篇去重论文`);
+        const errs = Array.isArray(res.errors) ? res.errors.filter(Boolean) : [];
+        if (errs.length) {
+          emit("toast", uiLocale.value === "en" ? `Added ${res.added} papers (${errs.length} upstream warning: ${errs[0]})` : `新增 ${res.added} 篇（部分源受限：${errs[0]}）`);
+        } else {
+          emit("toast", uiLocale.value === "en" ? `Refresh complete: +${res.added} deduplicated papers` : `更新完成：新增 ${res.added} 篇去重论文`);
+        }
       } catch (err) {
         emit("toast", err.message || "更新失败");
       } finally {
@@ -107,6 +113,7 @@ export default {
     }
 
     async function deleteArticle(id) {
+      if (!window.confirm(t("confirm_del_article"))) return;
       try {
         await apiDelete(`/api/feed/articles/${id}`);
         if (noteOpenId.value === id) noteOpenId.value = null;

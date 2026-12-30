@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import urllib.parse
@@ -68,6 +69,8 @@ class InspectDirReq(BaseModel):
 
 
 def _resolve_python_exe() -> str:
+    if config.IS_FROZEN:
+        return shutil.which("python3") or shutil.which("python") or ""
     exe = Path(sys.executable)
     if exe.name.lower() == "pythonw.exe":
         sib = exe.with_name("python.exe")

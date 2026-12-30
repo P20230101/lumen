@@ -1,0 +1,26 @@
+name: Feature Request
+description: Propose a universal improvement that fits Lumen's offline-first, zero-discipline-coupling vision
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the workflow friction or goal.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should it work in the Web UI and/or headless `lumen` CLI?
+    validations:
+      required: true
+  - type: checkboxes
+    id: fit
+    attributes:
+      label: Alignment with Lumen's core principles
+      options:
+        - label: Works 100% offline (no external CDN, no cloud account required)
+        - label: Universal across disciplines (not tied to one lab/vendor tool)

@@ -6,13 +6,13 @@ import {
   S05_SOURCING_MATRIX,
   ROLLBACK_LEVELS,
   buildUniversalPhases,
-} from "../lib/workflow_roadmap.js?v=1.0.0";
+} from "../lib/workflow_roadmap.js?v=1.1.0";
 import {
   GROUP_SUBTRACKS,
   GROUP_DEFAULT_SUBTRACK,
   SUBTRACK_WRITING_MAP,
   resolveWritingBase,
-} from "../lib/writing_base_map.js?v=1.0.0";
+} from "../lib/writing_base_map.js?v=1.1.0";
 import WorkflowGateInspector from "../components/WorkflowGateInspector.js?v=1.0.0";
 
 const { ref, computed, watch, onUnmounted } = window.Vue;

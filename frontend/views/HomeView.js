@@ -1,10 +1,9 @@
-/* HomeView — Lumen Dashboard: 3-KPI Strip + Icon-Badged Todo Groups + Feed + Active Plans */
-import { apiPatch, apiPost, prioClass, prioLabel } from "../lib/api.js?v=1.0.0";
-import { t } from "../lib/i18n.js?v=1.0.0";
+/* HomeView — Lumen Dashboard: 3-KPI Strip + One-Click Demo Banner + Todo Groups + Feed + Active Plans */
+import { apiPatch, apiPost, prioClass, prioLabel } from "../lib/api.js?v=1.1.0";
+import { t, uiLocale, catLabel, repeatLabel } from "../lib/i18n.js?v=1.1.0";
 
 const { ref, computed } = window.Vue;
 const DEFAULT_GROUPS = ["科研", "工作", "学习", "生活"];
-const REPEAT_LABELS = { daily: "每天", weekly: "每周", monthly: "每月" };
 
 export default {
   props: {
@@ -19,36 +18,54 @@ export default {
     const inlineTitle = ref("");
     const inlinePrio = ref("normal");
     const busy = ref(false);
+    const seeding = ref(false);
 
     const projectMounts = computed(() => (props.mounts || []).filter((m) => m.kind === "project_kit"));
     const paperMounts = computed(() => (props.mounts || []).filter((m) => m.paper_workspace));
+    const isWorkspaceEmpty = computed(() => {
+      const tasks = props.dash?.all_tasks || props.dash?.tasks || [];
+      const plans = props.dash?.plans || [];
+      return tasks.length === 0 && plans.length === 0;
+    });
     const filteredTasks = computed(() => {
       const list = props.dash?.all_tasks || props.dash?.tasks || [];
       if (todoTab.value === "all") return list;
-      return list.filter((t) => t.status === todoTab.value);
+      return list.filter((x) => x.status === todoTab.value);
     });
 
     const groupedTasks = computed(() => {
       const map = new Map();
       for (const g of DEFAULT_GROUPS) map.set(g, []);
-      for (const t of filteredTasks.value) {
-        const cat = t.category || "科研";
+      for (const item of filteredTasks.value) {
+        const cat = item.category || "科研";
         if (!map.has(cat)) map.set(cat, []);
-        map.get(cat).push(t);
+        map.get(cat).push(item);
       }
       return Array.from(map.entries())
         .filter(([cat, list]) => list.length > 0 || (todoTab.value === "todo" && DEFAULT_GROUPS.slice(0, 3).includes(cat)))
         .map(([cat, list]) => ({ cat, list }));
     });
 
-    function toggleGroup(cat) {
-      collapsed.value = { ...collapsed.value, [cat]: !collapsed.value[cat] };
-    }
+    function toggleGroup(cat) { collapsed.value = { ...collapsed.value, [cat]: !collapsed.value[cat] }; }
     function openCatAdd(cat) {
       if (todoTab.value === "done" || todoTab.value === "cancelled") todoTab.value = "todo";
       collapsed.value = { ...collapsed.value, [cat]: false };
       addingCat.value = addingCat.value === cat ? "" : cat;
       inlineTitle.value = "";
+    }
+
+    async function loadDemoWorkspace() {
+      if (seeding.value) return;
+      seeding.value = true;
+      try {
+        const res = await apiPost("/api/demo/seed", { lang: uiLocale.value });
+        emit("changed");
+        emit("toast", res?.seeded ? t("demo_seed_ok") : t("demo_seed_skip"));
+      } catch (err) {
+        emit("toast", err.message || t("toast_refresh_err"));
+      } finally {
+        seeding.value = false;
+      }
     }
 
     async function commitInlineAdd(cat) {
@@ -59,9 +76,8 @@ export default {
         inlineTitle.value = "";
         addingCat.value = "";
         emit("changed");
-        emit("toast", `已加入「${cat}」待办`);
       } catch (err) {
-        emit("toast", err.message || "新建待办失败");
+        emit("toast", err.message || t("toast_refresh_err"));
       } finally {
         busy.value = false;
       }
@@ -71,23 +87,32 @@ export default {
       try {
         const res = await apiPatch(`/api/tasks/${id}`, { status });
         emit("changed");
-        if (res?.spawned) emit("toast", `已完成，已自动生成下一周期待办（${res.spawned.due_at || "下期"}）`);
+        if (res?.spawned) emit("toast", uiLocale.value === "en" ? `Completed! Next recurring task scheduled (${res.spawned.due_at || "next"})` : `已完成，已自动生成下一周期待办（${res.spawned.due_at || "下期"}）`);
       } catch (err) {
-        emit("toast", err.message || "更新失败");
+        emit("toast", err.message || t("toast_refresh_err"));
       }
     }
 
     function sourceLabel(src) {
-      return src === "manual" ? "手动收藏" : src === "openalex" ? "OpenAlex" : src === "arxiv" ? "arXiv" : (src || "文献");
+      return src === "manual" ? (uiLocale.value === "en" ? "Manual" : "手动收藏") : src === "openalex" ? "OpenAlex" : src === "arxiv" ? "arXiv" : (src || "Paper");
     }
 
     return {
-      REPEAT_LABELS, todoTab, collapsed, addingCat, inlineTitle, inlinePrio, busy, t,
-      projectMounts, paperMounts, groupedTasks, toggleGroup, openCatAdd, commitInlineAdd, setTaskStatus, sourceLabel, prioClass, prioLabel,
+      todoTab, collapsed, addingCat, inlineTitle, inlinePrio, busy, seeding, t, catLabel, repeatLabel,
+      isWorkspaceEmpty, projectMounts, paperMounts, groupedTasks,
+      toggleGroup, openCatAdd, loadDemoWorkspace, commitInlineAdd, setTaskStatus, sourceLabel, prioClass, prioLabel,
     };
   },
   template: `
     <section v-if="dash" class="stack">
+      <div v-if="isWorkspaceEmpty" class="card between" style="gap:12px;border:1px dashed var(--accent);">
+        <div class="stack" style="gap:3px;">
+          <strong>{{ t('demo_banner_title') }}</strong>
+          <span class="muted" style="font-size:13px;">{{ t('demo_banner_desc') }}</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" :disabled="seeding" @click="loadDemoWorkspace">{{ seeding ? t('saving_btn') : t('demo_seed_btn') }}</button>
+      </div>
+
       <div class="kpi-strip">
         <div class="kpi-pill">
           <span>{{ t('kpi_todo') }}</span>
@@ -107,7 +132,7 @@ export default {
         <div class="card stack" style="gap:12px;">
           <div class="between">
             <h2>{{ t('home_tasks') }}</h2>
-            <button type="button" class="btn-icon" @click="$emit('navigate', 'tasks')" title="Tasks & Calendar" aria-label="Tasks & Calendar">
+            <button type="button" class="btn-icon" @click="$emit('navigate', 'tasks')" :title="t('nav_tasks')" :aria-label="t('nav_tasks')">
               <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
             </button>
           </div>
@@ -124,44 +149,40 @@ export default {
               <div class="cat-head">
                 <button type="button" class="cat-toggle" :aria-expanded="collapsed[grp.cat] ? 'false' : 'true'" @click="toggleGroup(grp.cat)">
                   <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :style="{ transform: collapsed[grp.cat] ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform 140ms ease' }" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-                  <svg v-if="grp.cat === '科研'" class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 2v7.31l-5.27 8.43A2 2 0 0 0 6.42 21h11.16a2 2 0 0 0 1.69-3.26L14 9.31V2"/><path d="M8.5 2h7"/></svg>
-                  <svg v-else-if="grp.cat === '工作'" class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-                  <svg v-else-if="grp.cat === '学习'" class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-                  <svg v-else class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-                  <span>{{ grp.cat }}</span>
+                  <span>{{ catLabel(grp.cat) }}</span>
                   <span class="muted num">({{ grp.list.length }})</span>
                 </button>
-                <button type="button" class="cat-add-btn" @click="openCatAdd(grp.cat)" :title="'在 ' + grp.cat + ' 下新增待办'" aria-label="新增待办">
+                <button type="button" class="cat-add-btn" @click="openCatAdd(grp.cat)" :title="t('add_one')" :aria-label="t('add_one')">
                   <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 </button>
               </div>
 
               <div v-if="addingCat === grp.cat" class="row" style="padding:2px 0 4px;">
-                <input class="input" style="flex:1;min-width:140px;" v-model="inlineTitle" :placeholder="'新建「' + grp.cat + '」待办，回车保存…'" @keydown.enter="commitInlineAdd(grp.cat)" />
-                <select class="select" v-model="inlinePrio" aria-label="优先级">
-                  <option value="urgent">紧急</option><option value="high">高</option><option value="normal">普通</option><option value="low">低</option>
+                <input class="input" style="flex:1;min-width:140px;" v-model="inlineTitle" :placeholder="t('tasks_title_ph')" @keydown.enter="commitInlineAdd(grp.cat)" />
+                <select class="select" v-model="inlinePrio" :aria-label="t('edit_prio_lbl')">
+                  <option value="urgent">{{ t('prio_urgent') }}</option><option value="high">{{ t('prio_high') }}</option><option value="normal">{{ t('prio_normal') }}</option><option value="low">{{ t('prio_low') }}</option>
                 </select>
-                <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="commitInlineAdd(grp.cat)">添加</button>
+                <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="commitInlineAdd(grp.cat)">{{ t('add_btn') }}</button>
               </div>
 
               <template v-if="!collapsed[grp.cat]">
-                <div v-if="!grp.list.length" class="muted" style="padding:2px 28px;font-size:12.5px;">暂无条目</div>
-                <div v-for="t in grp.list" :key="t.id" class="task-item" :class="{ done: t.status === 'done' }">
-                  <input type="checkbox" class="task-check" :checked="t.status === 'done'" @change="setTaskStatus(t.id, t.status === 'done' ? 'todo' : 'done')" aria-label="切换完成状态" />
+                <div v-if="!grp.list.length" class="muted" style="padding:2px 28px;font-size:12.5px;">{{ t('empty_items') }}</div>
+                <div v-for="item in grp.list" :key="item.id" class="task-item" :class="{ done: item.status === 'done' }">
+                  <input type="checkbox" class="task-check" :checked="item.status === 'done'" @change="setTaskStatus(item.id, item.status === 'done' ? 'todo' : 'done')" />
                   <div class="task-main">
-                    <div class="task-title">{{ t.title }}</div>
-                    <div v-if="t.due_at || t.remind_at || t.repeat_rule || t.note" class="task-meta">
-                      <span v-if="t.remind_at" class="num">提醒 {{ t.remind_at }}</span>
-                      <span v-else-if="t.due_at" class="num">截止 {{ t.due_at }}</span>
-                      <span v-if="t.repeat_rule" class="pill pill-info" style="padding:1px 7px;font-size:11px;">{{ REPEAT_LABELS[t.repeat_rule] || t.repeat_rule }}</span>
-                      <span v-if="t.note" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;">{{ t.note }}</span>
+                    <div class="task-title">{{ item.title }}</div>
+                    <div v-if="item.due_at || item.remind_at || item.repeat_rule || item.note" class="task-meta">
+                      <span v-if="item.remind_at" class="num">{{ t('remind_prefix') }}{{ item.remind_at }}</span>
+                      <span v-else-if="item.due_at" class="num">{{ t('due_prefix') }}{{ item.due_at }}</span>
+                      <span v-if="item.repeat_rule" class="pill pill-info" style="padding:1px 7px;font-size:11px;">{{ repeatLabel(item.repeat_rule) }}</span>
+                      <span v-if="item.note" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;">{{ item.note }}</span>
                     </div>
                   </div>
-                  <span v-if="t.priority !== 'normal'" class="pill" :class="prioClass(t.priority)">{{ prioLabel(t.priority) }}</span>
-                  <button type="button" class="task-action-btn" @click="$emit('edit-task', t)" title="编辑待办" aria-label="编辑待办">
+                  <span v-if="item.priority !== 'normal'" class="pill" :class="prioClass(item.priority)">{{ prioLabel(item.priority) }}</span>
+                  <button type="button" class="task-action-btn" @click="$emit('edit-task', item)" :title="t('edit_task_title')" :aria-label="t('edit_task_title')">
                     <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
                   </button>
-                  <button v-if="t.status !== 'cancelled'" type="button" class="task-cancel-btn" @click="setTaskStatus(t.id, 'cancelled')" title="移至已取消" aria-label="取消待办">×</button>
+                  <button v-if="item.status !== 'cancelled'" type="button" class="task-cancel-btn" @click="setTaskStatus(item.id, 'cancelled')" :title="t('tab_cancelled')" :aria-label="t('tab_cancelled')">×</button>
                 </div>
               </template>
             </div>
@@ -186,8 +207,8 @@ export default {
               <button type="button" class="btn btn-ghost btn-sm" @click="$emit('navigate', 'feed')">{{ t('view_all') }}</button>
             </div>
             <div v-if="!dash.latest_feed.length" class="empty-box">
-              <span>添加感兴趣的研究方向关键词，一键追踪最新相关论文。</span>
-              <button type="button" class="btn btn-secondary btn-sm" @click="$emit('navigate', 'feed')">去添加研究方向</button>
+              <span>{{ t('feed_empty_home') }}</span>
+              <button type="button" class="btn btn-secondary btn-sm" @click="$emit('navigate', 'feed')">{{ t('feed_add_topic_cta') }}</button>
             </div>
             <div v-else class="stack" style="gap:9px;">
               <div v-for="a in dash.latest_feed.slice(0, 4)" :key="a.id" class="feed-card" :class="{ read: a.is_read }">
@@ -195,7 +216,7 @@ export default {
                 <div class="muted" style="font-size:12.5px;">{{ a.venue || sourceLabel(a.source) }} <span v-if="a.published_at" class="num">· {{ a.published_at }}</span> <span v-if="a.authors">· {{ a.authors }}</span></div>
                 <div class="row" style="gap:6px;">
                   <span v-if="a.topic_name" class="pill pill-info">{{ a.topic_name }}</span>
-                  <span v-if="a.is_saved" class="pill pill-pass">已收藏</span>
+                  <span v-if="a.is_saved" class="pill pill-pass">{{ t('saved_tag') }}</span>
                 </div>
               </div>
             </div>
@@ -207,10 +228,10 @@ export default {
               <button type="button" class="btn btn-ghost btn-sm" @click="$emit('navigate', 'plans')">{{ t('all_plans') }}</button>
             </div>
             <div v-if="!dash.plans.length" class="empty-box">
-              <span>把大课题拆成阶段与子任务，每勾一项自动更新进度。</span>
+              <span>{{ t('plans_empty_home') }}</span>
               <div class="row" style="justify-content:center;">
-                <button type="button" class="btn btn-secondary btn-sm" @click="$emit('navigate', 'plans')">+ 创建研究计划</button>
-                <button type="button" class="btn btn-primary btn-sm" @click="$emit('navigate', 'workflow')">按「论文路线」一键建计划</button>
+                <button type="button" class="btn btn-secondary btn-sm" @click="$emit('navigate', 'plans')">{{ t('plans_create_cta') }}</button>
+                <button type="button" class="btn btn-primary btn-sm" @click="$emit('navigate', 'workflow')">{{ t('plans_wf_cta') }}</button>
               </div>
             </div>
             <div v-else class="stack" style="gap:10px;">
@@ -220,7 +241,7 @@ export default {
                   <span class="pill pill-info num">{{ p.pct }}%</span>
                 </div>
                 <div class="prog-track"><div class="prog-fill" :style="{ width: p.pct + '%' }"></div></div>
-                <div class="muted num" style="font-size:12.5px;">进行中 · {{ p.leaf_done }} / {{ p.leaf_total }} 项任务 <span v-if="p.due_at">· 截止 {{ p.due_at }}</span></div>
+                <div class="muted num" style="font-size:12.5px;">{{ t('active_status') }} · {{ p.leaf_done }} / {{ p.leaf_total }} <span v-if="p.due_at">· {{ t('due_prefix') }}{{ p.due_at }}</span></div>
                 <div class="between" style="font-size:13px;">
                   <span class="muted">{{ t('next_step') }}{{ p.next_step ? p.next_step.title : t('all_done') }}</span>
                   <button v-if="p.next_step" type="button" class="btn btn-secondary btn-sm" @click="setTaskStatus(p.next_step.id, 'done')">{{ t('complete_next') }}</button>
@@ -231,8 +252,8 @@ export default {
 
           <div v-if="paperMounts.length" class="card stack" style="gap:8px;">
             <div class="between">
-              <h3>已关联论文进度</h3>
-              <button type="button" class="btn btn-ghost btn-sm" @click="$emit('navigate', 'workflow')">论文路线 →</button>
+              <h3>{{ t('nav_workflow') }}</h3>
+              <button type="button" class="btn btn-ghost btn-sm" @click="$emit('navigate', 'workflow')">{{ t('view_all') }}</button>
             </div>
             <div v-for="m in paperMounts" :key="'pw-' + m.id" class="plan-card" style="padding:11px 13px;">
               <div class="between">
@@ -241,15 +262,15 @@ export default {
               </div>
               <div class="between">
                 <span class="muted">{{ m.label }}</span>
-                <button type="button" class="btn btn-secondary btn-sm" @click="$emit('inspect-paper', m.path)">检查进度 →</button>
+                <button type="button" class="btn btn-secondary btn-sm" @click="$emit('inspect-paper', m.path)">{{ t('view_all') }}</button>
               </div>
             </div>
           </div>
 
           <div v-if="projectMounts.length" class="card stack" style="gap:8px;">
             <div class="between">
-              <h3>关联项目进度</h3>
-              <button type="button" class="btn btn-ghost btn-sm" @click="$emit('navigate', 'files')">管理 →</button>
+              <h3>{{ t('nav_files') }}</h3>
+              <button type="button" class="btn btn-ghost btn-sm" @click="$emit('navigate', 'files')">{{ t('view_all') }}</button>
             </div>
             <div v-for="m in projectMounts" :key="m.id" class="plan-card" style="padding:11px 13px;">
               <div class="between"><strong>{{ m.label }}</strong><span class="pill pill-pass num">{{ m.pct }}%</span></div>

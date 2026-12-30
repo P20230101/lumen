@@ -1,5 +1,6 @@
 /* AppearanceModal — 6 Atmosphere Orbs + Light Morphology + 360° Interactive Light-Source Dial */
-import { apiPost } from "../lib/api.js?v=1.0.0";
+import { apiPost } from "../lib/api.js?v=1.1.0";
+import { t } from "../lib/i18n.js?v=1.1.0";
 
 const { ref, computed, onMounted, onUnmounted } = window.Vue;
 
@@ -113,7 +114,7 @@ export default {
     onUnmounted(() => { emit("saved", committed); prevFocus?.focus?.(); });
 
     return {
-      LIGHT_MODES, draft, showTune, saving, saveErr, modalEl, needleCoords,
+      t, LIGHT_MODES, draft, showTune, saving, saveErr, modalEl, needleCoords,
       preview, saveNow, saveAndClose, cancelAndClose, pickPreset, randomize, resetPreset, onDialDown, onDialMove, onDialUp, onDialKey,
     };
   },
@@ -121,32 +122,32 @@ export default {
     <div class="modal-backdrop" @click.self="cancelAndClose">
       <div ref="modalEl" class="modal-card stack" style="gap:10px;padding:15px 18px;" tabindex="-1" role="dialog" aria-modal="true" aria-label="外观与自定义氛围配色">
         <div class="between">
-          <h2>外观与氛围光影</h2>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="saving" @click="saveAndClose">完成</button>
+          <h2>{{ t('app_title') }}</h2>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="saving" @click="saveAndClose">{{ t('done_btn') }}</button>
         </div>
         <div v-if="saveErr" class="pill pill-danger" role="alert">{{ saveErr }}</div>
 
         <div class="between">
-          <span class="muted">配色方案</span>
+          <span class="muted">{{ t('app_palette') }}</span>
           <div class="seg-bar">
-            <button type="button" class="seg-btn" :class="{ active: !draft.atmosphere_enabled }" @click="saveNow({ atmosphere_enabled: false })">纯色</button>
-            <button type="button" class="seg-btn" :class="{ active: draft.atmosphere_enabled }" @click="saveNow({ atmosphere_enabled: true })">氛围配色</button>
+            <button type="button" class="seg-btn" :class="{ active: !draft.atmosphere_enabled }" @click="saveNow({ atmosphere_enabled: false })">{{ t('app_solid') }}</button>
+            <button type="button" class="seg-btn" :class="{ active: draft.atmosphere_enabled }" @click="saveNow({ atmosphere_enabled: true })">{{ t('app_atm') }}</button>
           </div>
         </div>
 
         <div class="between">
-          <span class="muted">主题模式</span>
+          <span class="muted">{{ t('app_mode') }}</span>
           <div class="seg-bar">
-            <button type="button" class="seg-btn" :class="{ active: draft.theme_mode === 'light' }" @click="saveNow({ theme_mode: 'light' })">浅色</button>
-            <button type="button" class="seg-btn" :class="{ active: draft.theme_mode === 'dark' }" @click="saveNow({ theme_mode: 'dark' })">深色</button>
-            <button type="button" class="seg-btn" :class="{ active: draft.theme_mode === 'system' }" @click="saveNow({ theme_mode: 'system' })">跟随系统</button>
+            <button type="button" class="seg-btn" :class="{ active: draft.theme_mode === 'light' }" @click="saveNow({ theme_mode: 'light' })">{{ t('app_light') }}</button>
+            <button type="button" class="seg-btn" :class="{ active: draft.theme_mode === 'dark' }" @click="saveNow({ theme_mode: 'dark' })">{{ t('app_dark') }}</button>
+            <button type="button" class="seg-btn" :class="{ active: draft.theme_mode === 'system' }" @click="saveNow({ theme_mode: 'system' })">{{ t('app_system') }}</button>
           </div>
         </div>
 
         <div class="stack" style="gap:8px;">
           <div class="between">
-            <span class="muted">氛围预设</span>
-            <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showTune ? 'true' : 'false'" @click="showTune = !showTune">{{ showTune ? '收起微调 ▲' : '展开微调 ▼' }}</button>
+            <span class="muted">{{ t('app_presets') }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showTune ? 'true' : 'false'" @click="showTune = !showTune">{{ showTune ? t('app_hide_tune') : t('app_show_tune') }}</button>
           </div>
           <div class="atm-dots">
             <button v-for="p in presets" :key="p.id" type="button" class="atm-orb" :class="{ active: draft.atmosphere_enabled && draft.atmosphere === p.id }" @click="pickPreset(p)">

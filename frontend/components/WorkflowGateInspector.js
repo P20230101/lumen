@@ -1,7 +1,7 @@
 /* Lumen WorkflowGateInspector — Human-Friendly Plan Launcher & Interactive 5-Gate Progress Checker */
-import { apiGet, apiPost } from "../lib/api.js?v=1.0.0";
-import { t } from "../lib/i18n.js?v=1.0.0";
-import { GROUP_SUBTRACKS, GROUP_DEFAULT_SUBTRACK, resolveWritingBase } from "../lib/writing_base_map.js?v=1.0.0";
+import { apiGet, apiPost } from "../lib/api.js?v=1.1.0";
+import { t } from "../lib/i18n.js?v=1.1.0";
+import { GROUP_SUBTRACKS, GROUP_DEFAULT_SUBTRACK, resolveWritingBase } from "../lib/writing_base_map.js?v=1.1.0";
 
 const { ref, computed, watch, onMounted, onUnmounted } = window.Vue;
 const STORAGE_SUBTRACK_KEY = "lumen_wf_subtrack_v1";
@@ -145,8 +145,8 @@ export default {
       const map = {
         cite: `python -B lumen_cli.py paper cite-audit --bib ${shellQuote(dir + "/references.bib", true)} --json`,
         fig: `python -B lumen_cli.py paper fig-audit --png ${shellQuote(dir + "/figures/fig01.png", true)} --ledger ${shellQuote(dir + "/ledger.json", true)} --write-sidecar --json`,
-        sync: `python -B lumen_cli.py paper sync-check --ledger ${shellQuote(dir + "/ledger.json", true)} --doc ${shellQuote(dir + "/manuscript/main.tex", true)} --json`,
-        docx: `python -B lumen_cli.py paper publish-docx --tex ${shellQuote(dir + "/manuscript/main.tex", true)} --bib ${shellQuote(dir + "/references.bib", true)} --out ${shellQuote(dir + "/manuscript/paper.docx", true)} --json`,
+        sync: `python -B lumen_cli.py paper sync-check --ledger ${shellQuote(dir + "/ledger.json", true)} --doc ${shellQuote(dir + "/manuscript/main.md", true)} --json`,
+        docx: `python -B lumen_cli.py paper publish-docx --tex ${shellQuote(dir + "/manuscript/main.tex", true)} --bib ${shellQuote(dir + "/references.bib", true)} --out ${shellQuote(dir + "/manuscript/paper.docx", true)} --lang ${targetLang.value} --json`,
       };
       const ok = await copyText(map[kind] || map.cite);
       emit("toast", ok ? "已复制无头出版/核验命令（支持 --json / --dry-run）" : "复制失败");

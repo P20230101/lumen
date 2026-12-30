@@ -1,5 +1,5 @@
 /* FilesMountsView — Whitelisted Local Directories & Read-Only External project-kit Project Mounts */
-import { apiDelete, apiPost } from "../lib/api.js?v=1.0.0";
+import { apiDelete, apiPost } from "../lib/api.js?v=1.1.0";
 
 const { ref } = window.Vue;
 

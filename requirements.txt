@@ -1,5 +1,5 @@
 fastapi>=0.111
 uvicorn>=0.30
 pydantic>=2.7
-# Optional native desktop window wrapper (browser mode via `python run_hub.py` works without it)
-pywebview>=5.0
+# Optional native desktop window wrapper: install via `pip install -r requirements-desktop.txt`
+# Optional LaTeX->Word & figure layout extras: install via `pip install -r requirements-publishing.txt`

@@ -1,10 +1,12 @@
-/* Research Hub Studio — Zero-dependency HTTP & Clipboard helpers */
+/* Lumen v1.1.0 — Zero-dependency HTTP & Localized Priority helpers */
+import { t } from "./i18n.js?v=1.1.0";
+
 async function _err(res) {
   try {
     const d = await res.json();
     if (d?.detail) return String(d.detail);
   } catch (_) {}
-  return `请求失败 (HTTP ${res.status})`;
+  return `Request failed (HTTP ${res.status})`;
 }
 
 const _BASE_HEADERS = { "X-Lumen-Request": "1" };
@@ -42,11 +44,11 @@ export async function apiDelete(url) {
 }
 
 export const PRIO_MAP = {
-  urgent: { label: "紧急", cls: "pill-danger" },
-  high: { label: "高", cls: "pill-warn" },
-  normal: { label: "普通", cls: "pill-info" },
-  low: { label: "低", cls: "" },
+  urgent: { key: "prio_urgent", cls: "pill-danger" },
+  high: { key: "prio_high", cls: "pill-warn" },
+  normal: { key: "prio_normal", cls: "pill-info" },
+  low: { key: "prio_low", cls: "" },
 };
 
-export function prioLabel(p) { return (PRIO_MAP[p] || PRIO_MAP.normal).label; }
+export function prioLabel(p) { return t((PRIO_MAP[p] || PRIO_MAP.normal).key); }
 export function prioClass(p) { return (PRIO_MAP[p] || PRIO_MAP.normal).cls; }

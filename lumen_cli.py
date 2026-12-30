@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from typing import Any
@@ -65,40 +66,54 @@ def _cmd_status(args: argparse.Namespace) -> int:
     }, args.json)
 
 
+def _cmd_demo(args: argparse.Namespace) -> int:
+    from backend import demo_seed
+    if args.dry_run:
+        return _emit({"ok": True, "dry_run": True, "lang": args.lang, "message": f"DRY-RUN: would seed sample workspace ({args.lang})"}, args.json)
+    res = demo_seed.seed_demo_workspace(lang=args.lang, only_if_empty=not args.force)
+    msg = f"Seeded demo workspace ({res.get('lang')})" if res.get("seeded") else "Skipped: workspace already contains tasks/plans (pass --force to add anyway)"
+    return _emit({**res, "message": msg}, args.json)
+
+
 def _cmd_tasks(args: argparse.Namespace) -> int:
-    from backend import db_core
+    from fastapi import HTTPException
+    from backend import db_core, tasks_routes
     if args.action == "list":
         with db_core._LOCK, db_core.connect() as conn:
-            rows = [dict(r) for r in conn.execute("SELECT id, title, status, priority, due_at FROM tasks ORDER BY id DESC LIMIT 50").fetchall()]
+            rows = [dict(r) for r in conn.execute("SELECT id, title, category, status, priority, due_at, repeat_rule FROM tasks ORDER BY id DESC LIMIT 50").fetchall()]
         return _emit({"ok": True, "count": len(rows), "items": rows, "message": f"Found {len(rows)} task(s)"}, args.json)
     if args.action == "add":
         title = (args.title or "").strip()
         if not title:
             return _err("MISSING_TITLE", "--title is required for tasks add", "Pass --title \"...\"", args.json, 2)
         if args.dry_run:
-            return _emit({"ok": True, "dry_run": True, "would_create": {"title": title, "priority": args.priority}, "message": f"DRY-RUN: would create task '{title}'"}, args.json)
-        now = db_core.now_iso()
-        with db_core._LOCK, db_core.connect() as conn:
-            cur = conn.execute(
-                "INSERT INTO tasks(title, category, priority, status, due_at, created_at, updated_at) VALUES(?, '通用', ?, 'todo', ?, ?, ?)",
-                (title, args.priority, args.due_at or "", now, now),
-            )
-            tid = int(cur.lastrowid)
-        return _emit({"ok": True, "id": tid, "title": title, "message": f"Created task #{tid}: {title}"}, args.json)
+            return _emit({"ok": True, "dry_run": True, "would_create": {"title": title, "category": args.category, "priority": args.priority, "repeat_rule": args.repeat}, "message": f"DRY-RUN: would create task '{title}'"}, args.json)
+        try:
+            res = tasks_routes.api_create_task(tasks_routes.TaskCreateReq(
+                title=title, category=args.category, priority=args.priority, due_at=args.due_at or "", repeat_rule=args.repeat or "",
+            ))
+        except (HTTPException, ValueError) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            return _err("TASK_CREATE_FAILED", str(detail), "Check --title, --priority, and --repeat values.", args.json, 1)
+        item = res["item"]
+        return _emit({"ok": True, "id": item["id"], "item": item, "message": f"Created task #{item['id']}: {item['title']}"}, args.json)
     if args.action == "done":
         if not args.id:
             return _err("MISSING_ID", "--id is required for tasks done", "Pass --id <task_id>", args.json, 2)
         if args.dry_run:
             return _emit({"ok": True, "dry_run": True, "would_update": {"id": args.id, "status": "done"}, "message": f"DRY-RUN: would mark task #{args.id} done"}, args.json)
-        with db_core._LOCK, db_core.connect() as conn:
-            cur = conn.execute("UPDATE tasks SET status = 'done', updated_at = ? WHERE id = ?", (db_core.now_iso(), args.id))
-            if cur.rowcount == 0:
-                return _err("NOT_FOUND", f"Task #{args.id} not found", "Run `tasks list --json` to inspect IDs.", args.json, 1)
-        return _emit({"ok": True, "id": args.id, "status": "done", "message": f"Marked task #{args.id} done"}, args.json)
+        try:
+            res = tasks_routes.api_patch_task(args.id, tasks_routes.TaskPatchReq(status="done"))
+        except HTTPException as exc:
+            code = "NOT_FOUND" if exc.status_code == 404 else "TASK_UPDATE_FAILED"
+            return _err(code, str(exc.detail), "Run `tasks list --json` to inspect IDs.", args.json, 1)
+        return _emit({"ok": True, "id": args.id, "status": "done", "spawned": res.get("spawned"), "message": f"Marked task #{args.id} done"}, args.json)
     return _err("INVALID_ACTION", f"Unsupported tasks action: {args.action}", "", args.json, 2)
 
 
 def _cmd_backup(args: argparse.Namespace) -> int:
+    from fastapi import HTTPException
+    from pydantic import ValidationError
     from backend import backup_routes
     if args.action == "export":
         payload = backup_routes.api_backup_export()
@@ -121,8 +136,12 @@ def _cmd_backup(args: argparse.Namespace) -> int:
         if args.dry_run:
             counts = {k: len(v) for k, v in (raw.get("data") or {}).items() if isinstance(v, list)}
             return _emit({"ok": True, "dry_run": True, "schema_version": raw.get("schema_version"), "counts": counts, "message": "DRY-RUN: backup JSON parsed cleanly"}, args.json)
-        req = backup_routes.BackupRestoreReq(schema_version=raw.get("schema_version", 2), data=raw.get("data") or {})
-        res = backup_routes.api_backup_import(req)
+        try:
+            req = backup_routes.BackupRestoreReq(schema_version=raw.get("schema_version", 2), data=raw.get("data") or {})
+            res = backup_routes.api_backup_import(req)
+        except (HTTPException, ValidationError, ValueError) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            return _err("BACKUP_RESTORE_FAILED", str(detail), "Verify backup schema_version, table keys, and foreign keys.", args.json, 1)
         return _emit({"ok": True, **res, "message": f"Restored backup (safety snapshot: {res.get('safety_snapshot')})"}, args.json)
     return _err("INVALID_ACTION", f"Unsupported backup action: {args.action}", "", args.json, 2)
 
@@ -136,7 +155,7 @@ def _cmd_paper(args: argparse.Namespace) -> int:
     if act == "check":
         if not args.dir:
             return _err("MISSING_ARGS", "--dir is required for paper check", "", args.json, 2)
-        return _run_tool("universal_gate_check.py", ["--dir", args.dir, "--gate", args.gate], args.json, args.dry_run)
+        return _run_tool("universal_gate_check.py", ["check", "--dir", args.dir, "--stage", args.gate], args.json, args.dry_run)
     if act == "cite-audit":
         if not args.bib:
             return _err("MISSING_ARGS", "--bib is required for paper cite-audit", "", args.json, 2)
@@ -152,10 +171,18 @@ def _cmd_paper(args: argparse.Namespace) -> int:
         if args.dry_run:
             cli_args.append("--dry-run")
         return _run_tool("universal_figure_kit.py", cli_args, args.json, False)
+    if act == "fig-layout":
+        if not args.png:
+            return _err("MISSING_ARGS", "--png (image file or folder) is required for fig-layout", "", args.json, 2)
+        return _run_tool("check_figure_layout.py", [args.png], args.json, args.dry_run)
+    if act == "fig-refs":
+        if not args.doc or not args.dir:
+            return _err("MISSING_ARGS", "--doc (manuscript) and --dir (figures folder) are required for fig-refs", "", args.json, 2)
+        return _run_tool("check_figure_ref_setdiff.py", ["--manuscript", args.doc, "--figures-dir", args.dir], args.json, args.dry_run)
     if act == "sync-check":
         if not args.ledger or not args.doc:
             return _err("MISSING_ARGS", "--ledger and --doc are required for sync-check", "", args.json, 2)
-        return _run_tool("check_manuscript_consistency.py", ["--ledger", args.ledger, "--doc", args.doc], args.json, args.dry_run)
+        return _run_tool("check_manuscript_consistency.py", ["--ledger", args.ledger, "--manuscript", args.doc], args.json, args.dry_run)
     if act == "publish-docx":
         if not args.tex or not args.out:
             return _err("MISSING_ARGS", "--tex and --out are required for publish-docx", "", args.json, 2)
@@ -163,7 +190,9 @@ def _cmd_paper(args: argparse.Namespace) -> int:
             import docx  # noqa: F401
         except ImportError:
             return _err("MISSING_OPTIONAL_DEP", "python-docx is required for LaTeX -> Word sync", "Run: pip install -r requirements-publishing.txt", args.json, 2)
-        cli_args = ["--tex", args.tex, "--out", args.out]
+        if not args.dry_run and not shutil.which("pandoc"):
+            return _err("MISSING_OPTIONAL_DEP", "pandoc binary is required for LaTeX -> Word sync", "Install Pandoc (https://pandoc.org/installing.html) and retry.", args.json, 2)
+        cli_args = ["--tex", args.tex, "--out", args.out, "--lang", args.lang]
         if args.bib:
             cli_args += ["--bib", args.bib]
         return _run_tool("tex_to_synced_docx.py", cli_args, args.json, args.dry_run)
@@ -178,11 +207,27 @@ def main(argv: list[str] | None = None) -> int:
     p_st = sub.add_parser("status", help="Show studio health, counts & bundled publishing tools.")
     p_st.add_argument("--json", action="store_true")
 
+    p_sv = sub.add_parser("serve", help="Launch the local Lumen web studio (wrapper for run_hub.py).")
+    p_sv.add_argument("--host", default=os.environ.get("LUMEN_HOST", "127.0.0.1"))
+    p_sv.add_argument("--port", type=int, default=int(os.environ.get("LUMEN_PORT", "8766")))
+    p_sv.add_argument("--demo", action="store_true", help="Launch in isolated demo mode with sample data.")
+    p_sv.add_argument("--demo-lang", default="en", choices=("en", "zh"))
+    p_sv.add_argument("--open-browser", action="store_true")
+
+    p_dm = sub.add_parser("demo", help="Populate an idempotent sample workspace for instant evaluation.")
+    p_dm.add_argument("action", choices=("seed",))
+    p_dm.add_argument("--lang", default="en", choices=("en", "zh"))
+    p_dm.add_argument("--force", action="store_true")
+    p_dm.add_argument("--dry-run", action="store_true")
+    p_dm.add_argument("--json", action="store_true")
+
     p_tk = sub.add_parser("tasks", help="List, add, or complete tasks headlessly.")
     p_tk.add_argument("action", choices=("list", "add", "done"))
     p_tk.add_argument("--title", default="")
+    p_tk.add_argument("--category", default="Research")
     p_tk.add_argument("--priority", default="normal", choices=("low", "normal", "high", "urgent"))
     p_tk.add_argument("--due-at", default="")
+    p_tk.add_argument("--repeat", default="", choices=("", "daily", "weekly", "monthly"))
     p_tk.add_argument("--id", type=int, default=0)
     p_tk.add_argument("--dry-run", action="store_true")
     p_tk.add_argument("--json", action="store_true")
@@ -194,11 +239,11 @@ def main(argv: list[str] | None = None) -> int:
     p_bk.add_argument("--json", action="store_true")
 
     p_pp = sub.add_parser("paper", help="Universal 0-to-Publish, Citation Shield, Figure Audit & LaTeX-Word Sync.")
-    p_pp.add_argument("action", choices=("init", "check", "cite-audit", "fig-audit", "sync-check", "publish-docx"))
+    p_pp.add_argument("action", choices=("init", "check", "cite-audit", "fig-audit", "fig-layout", "fig-refs", "sync-check", "publish-docx"))
     p_pp.add_argument("--dir", default="")
     p_pp.add_argument("--track", default="A1")
     p_pp.add_argument("--title", default="")
-    p_pp.add_argument("--lang", default="zh")
+    p_pp.add_argument("--lang", default="en")
     p_pp.add_argument("--target-lang", default="en")
     p_pp.add_argument("--gate", default="gate1")
     p_pp.add_argument("--bib", default="")
@@ -214,8 +259,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.data_dir:
         os.environ["LUMEN_DATA_DIR"] = args.data_dir
+    if args.cmd == "serve":
+        import run_hub
+        sv_argv = ["--host", args.host, "--port", str(args.port)]
+        if args.data_dir:
+            sv_argv += ["--data-dir", args.data_dir]
+        if args.demo:
+            sv_argv += ["--demo", "--demo-lang", args.demo_lang]
+        if args.open_browser:
+            sv_argv.append("--open-browser")
+        run_hub.main(sv_argv)
+        return 0
     if args.cmd == "status":
         return _cmd_status(args)
+    if args.cmd == "demo":
+        return _cmd_demo(args)
     if args.cmd == "tasks":
         return _cmd_tasks(args)
     if args.cmd == "backup":

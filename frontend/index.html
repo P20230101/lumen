@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Lumen</title>
-  <link rel="icon" type="image/png" href="/static/assets/app-icon.png?v=1.0.0" />
-  <link rel="stylesheet" href="/static/css/themes.css?v=1.0.0" />
-  <link rel="stylesheet" href="/static/css/base.css?v=1.0.0" />
-  <link rel="stylesheet" href="/static/css/views.css?v=1.0.0" />
+  <link rel="icon" type="image/png" href="/static/assets/app-icon.png?v=1.1.0" />
+  <link rel="stylesheet" href="/static/css/themes.css?v=1.1.0" />
+  <link rel="stylesheet" href="/static/css/base.css?v=1.1.0" />
+  <link rel="stylesheet" href="/static/css/views.css?v=1.1.0" />
 </head>
 <body>
   <div id="app" v-cloak>
@@ -17,7 +17,7 @@
       <aside class="sidebar" aria-label="主导航">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
-            <img src="/static/assets/app-icon.png?v=1.0.0" alt="" style="width:36px;height:36px;display:block;" />
+            <img src="/static/assets/app-icon.png?v=1.1.0" alt="" style="width:36px;height:36px;display:block;" />
           </div>
           <div>
             <div class="brand-title">Lumen</div>
@@ -114,7 +114,7 @@
     <data-backup-modal v-if="showBackup" @close="showBackup = false" @restored="onRestored" @toast="showToast"></data-backup-modal>
     <div v-if="toast" class="toast" role="status" aria-live="polite">{{ toast }}</div>
   </div>
-  <script src="/vendor/vue.global.prod.js?v=1.0.0"></script>
-  <script type="module" src="/static/app.js?v=1.0.0"></script>
+  <script src="/vendor/vue.global.prod.js?v=1.1.0"></script>
+  <script type="module" src="/static/app.js?v=1.1.0"></script>
 </body>
 </html>

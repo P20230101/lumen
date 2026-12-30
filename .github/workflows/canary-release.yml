@@ -19,10 +19,14 @@ permissions:
   contents: write
 
 jobs:
-  gate-and-package:
-    name: Verify, Package & Publish (Canary / Stable)
+  verify-gate:
+    name: Pre-Release Deterministic Gate (Fail-Closed)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      channel: ${{ steps.meta.outputs.channel }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -45,58 +49,146 @@ jobs:
             echo "channel=stable" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Set up Python 3.12 & Node.js 20
+      - name: Set up Python 3.12, Node.js 20 & Pandoc
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - uses: r-lib/actions/setup-pandoc@v2
 
-      - name: Run mandatory pre-release verification gate (Fail-Closed)
+      - name: Run full verification gate
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt -r requirements-publishing.txt
           python -B scripts/check.py
 
-      - name: Build deterministic release bundle & provenance manifest
+  build-portable:
+    name: Build Standalone Portable (${{ matrix.label }})
+    needs: verify-gate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows-x64
+            ext: zip
+            exe: dist/Lumen/Lumen.exe
+          - os: macos-latest
+            label: macos-arm64
+            ext: tar.gz
+            exe: dist/Lumen/Lumen
+          - os: ubuntu-latest
+            label: linux-x64
+            ext: tar.gz
+            exe: dist/Lumen/Lumen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime deps + PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "pyinstaller>=6.6"
+
+      - name: Build portable --onedir bundle
+        run: pyinstaller packaging/lumen.spec --clean --noconfirm
+
+      - name: Smoke-test compiled binary before packaging
+        shell: bash
+        run: |
+          "${{ matrix.exe }}" --smoke-test
+
+      - name: Package portable archive
+        shell: bash
         env:
-          REL_TAG: ${{ steps.meta.outputs.tag }}
-          REL_CHANNEL: ${{ steps.meta.outputs.channel }}
+          REL_TAG: ${{ needs.verify-gate.outputs.tag }}
+          PLAT: ${{ matrix.label }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          mkdir -p out
+          cp LICENSE README.md README_ZH.md dist/Lumen/
+          OUT="out/Lumen-${REL_TAG}-${PLAT}-portable.${EXT}"
+          if [ "$EXT" = "zip" ]; then
+            python -B -c "import shutil, os; shutil.make_archive(os.environ['OUT'][:-4], 'zip', 'dist', 'Lumen')"
+          else
+            tar -czf "$OUT" -C dist Lumen
+          fi
+          ls -lh "$OUT"
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: portable-${{ matrix.label }}
+          path: out/Lumen-*
+
+  publish-release:
+    name: Publish GitHub Release + Checksums
+    needs: [verify-gate, build-portable]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download compiled portable bundles
+        uses: actions/download-artifact@v4
+        with:
+          pattern: portable-*
+          path: release_assets
+          merge-multiple: true
+
+      - name: Build source archive, SHA256SUMS & provenance manifest
+        env:
+          REL_TAG: ${{ needs.verify-gate.outputs.tag }}
+          REL_CHANNEL: ${{ needs.verify-gate.outputs.channel }}
           COMMIT_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
         run: |
-          mkdir -p dist
-          PKG="dist/lumen-${REL_TAG}.zip"
-          git archive --format=zip --prefix="lumen-${REL_TAG}/" -o "$PKG" HEAD
-          sha256sum "$PKG" > dist/SHA256SUMS.txt
+          mkdir -p release_assets
+          SRC_ZIP="release_assets/lumen-${REL_TAG}-source.zip"
+          git archive --format=zip --prefix="lumen-${REL_TAG}/" -o "$SRC_ZIP" HEAD
+          (cd release_assets && sha256sum Lumen-* lumen-*-source.zip > SHA256SUMS.txt)
           python -B -c '
           import json, os, pathlib
+          files = sorted(p.name for p in pathlib.Path("release_assets").iterdir() if p.name not in {"SHA256SUMS.txt", "provenance.json"})
           doc = {
               "tag": os.environ["REL_TAG"],
               "channel": os.environ["REL_CHANNEL"],
               "commit_sha": os.environ["COMMIT_SHA"],
               "workflow_run_id": os.environ["RUN_ID"],
               "ci_verified": True,
+              "artifacts": files,
           }
-          pathlib.Path("dist/provenance.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+          pathlib.Path("release_assets/provenance.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
           '
+          cat release_assets/SHA256SUMS.txt
 
       - name: Publish GitHub Release (Canary Pre-release or Stable)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: "Lumen ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.channel }})"
-          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          tag_name: ${{ needs.verify-gate.outputs.tag }}
+          name: "Lumen ${{ needs.verify-gate.outputs.tag }} (${{ needs.verify-gate.outputs.channel }})"
+          prerelease: ${{ needs.verify-gate.outputs.is_prerelease == 'true' }}
           generate_release_notes: true
           body: |
-            - **Channel**: `${{ steps.meta.outputs.channel }}` (`prerelease=${{ steps.meta.outputs.is_prerelease }}`)
-            - **Commit**: `${{ github.sha }}`
-            - **Verification**: Full deterministic `scripts/check.py` gate passed prior to packaging.
-            - **Rollback**: Download the previous stable release archive from GitHub Releases; user SQLite data under `data/` is preserved across versions.
+            ### Quick Download Guide (Zero-Python Portable & Source)
+
+            | Your OS / Role | File to Download | How to Run |
+            | :--- | :--- | :--- |
+            | **Windows (No Python needed)** | `Lumen-${{ needs.verify-gate.outputs.tag }}-windows-x64-portable.zip` | Unzip and double-click **`Lumen.exe`** (browser opens automatically) |
+            | **macOS Apple Silicon (No Python needed)** | `Lumen-${{ needs.verify-gate.outputs.tag }}-macos-arm64-portable.tar.gz` | Unzip and run `./Lumen` (if unsigned warning appears: `xattr -cr Lumen`) |
+            | **Linux x64 (No Python needed)** | `Lumen-${{ needs.verify-gate.outputs.tag }}-linux-x64-portable.tar.gz` | Extract and run `./Lumen` |
+            | **Developers / AI Agents (`pip`)** | `pip install git+https://github.com/P20230101/lumen.git@${{ needs.verify-gate.outputs.tag }}` | Run `lumen serve --demo --open-browser` or `lumen --help` |
+            | **Source Archive** | `lumen-${{ needs.verify-gate.outputs.tag }}-source.zip` | Run `start_lumen.bat` (Windows) or `./start_lumen.sh` (macOS/Linux) |
+
+            - **Channel**: `${{ needs.verify-gate.outputs.channel }}` (`prerelease=${{ needs.verify-gate.outputs.is_prerelease }}`)
+            - **Verification**: Full `scripts/check.py` gate + compiled binary `--smoke-test` passed on Windows, macOS & Linux.
+            - **Checksums**: Verify downloads against `SHA256SUMS.txt` and `provenance.json`.
           files: |
-            dist/lumen-${{ steps.meta.outputs.tag }}.zip
-            dist/SHA256SUMS.txt
-            dist/provenance.json
+            release_assets/*

@@ -91,13 +91,57 @@ def test_lumen_cli_headless_ergonomics_dry_run_and_undo(tmp_path: Path) -> None:
     assert bad_j["ok"] is False and bad_j["code"] == "NOT_FOUND" and bad_j["fix_hint"]
 
 
-def test_lumen_cli_paper_init_and_figure_audit_dry_run(tmp_path: Path) -> None:
+def test_lumen_cli_paper_init_check_and_sync_end_to_end(tmp_path: Path) -> None:
     cli = ROOT / "lumen_cli.py"
     paper_dir = tmp_path / "demo_study"
     r_dr = _run_py(cli, "paper", "init", "--dir", str(paper_dir), "--track", "B_ML", "--title", "Benchmark Study", "--dry-run", "--json")
     assert r_dr.returncode == 0 and not paper_dir.exists()
     r_init = _run_py(cli, "paper", "init", "--dir", str(paper_dir), "--track", "B_ML", "--title", "Benchmark Study", "--json")
     assert r_init.returncode == 0 and (paper_dir / "workflow_state.json").is_file()
+
+    # Real non-dry-run `paper check` (must invoke `check --stage`, never argparse error)
+    r_chk = _run_py(cli, "paper", "check", "--dir", str(paper_dir), "--gate", "gate1", "--json")
+    chk_j = json.loads(r_chk.stdout)
+    assert "unrecognized arguments" not in (chk_j.get("stderr") or "").lower()
+    assert chk_j["script"] == "universal_gate_check.py"
+
+    # Real non-dry-run `paper sync-check` (must invoke `--manuscript`, passing on matching truth)
+    ledger_p = tmp_path / "ledger.json"
+    doc_p = tmp_path / "manuscript.md"
+    ledger_p.write_text(json.dumps({"metrics": {"accuracy_pct": 94.5}}), encoding="utf-8")
+    doc_p.write_text("Our model achieves 94.5% accuracy on the held-out benchmark.\n", encoding="utf-8")
+    r_sync = _run_py(cli, "paper", "sync-check", "--ledger", str(ledger_p), "--doc", str(doc_p), "--json")
+    assert r_sync.returncode == 0 and json.loads(r_sync.stdout)["ok"] is True
+
+
+def test_lumen_cli_demo_seed_recurrence_error_contract_and_smoke(tmp_path: Path) -> None:
+    env = {**os.environ, "LUMEN_DATA_DIR": str(tmp_path)}
+    cli = ROOT / "lumen_cli.py"
+
+    # Demo seed idempotency
+    s1 = json.loads(_run_py(cli, "demo", "seed", "--lang", "en", "--json", env=env).stdout)
+    assert s1["ok"] is True and s1["seeded"] is True and s1["created"]["plans"] >= 2
+    s2 = json.loads(_run_py(cli, "demo", "seed", "--lang", "en", "--json", env=env).stdout)
+    assert s2["ok"] is True and s2["seeded"] is False and s2["skipped_reason"] == "workspace_not_empty"
+
+    # Recurring task done via CLI spawns next cycle through tasks_routes
+    add_r = json.loads(_run_py(cli, "tasks", "add", "--title", "Weekly Sync", "--repeat", "weekly", "--due-at", "2026-12-30", "--json", env=env).stdout)
+    assert add_r["ok"] is True
+    done_r = json.loads(_run_py(cli, "tasks", "done", "--id", str(add_r["id"]), "--json", env=env).stdout)
+    assert done_r["ok"] is True and done_r["spawned"] is not None
+    assert done_r["spawned"]["due_at"] == "2027-01-06"
+
+    # Invalid backup restore returns structured JSON error (no unhandled traceback)
+    bad_bk = tmp_path / "bad_schema.json"
+    bad_bk.write_text(json.dumps({"schema_version": 99, "data": {}}), encoding="utf-8")
+    rr = _run_py(cli, "backup", "restore", "--file", str(bad_bk), "--json", env=env)
+    assert rr.returncode != 0
+    rr_j = json.loads(rr.stdout)
+    assert rr_j["ok"] is False and rr_j["code"] == "BACKUP_RESTORE_FAILED"
+
+    # Portable binary startup & asset smoke test
+    sm = _run_py(ROOT / "run_hub.py", "--smoke-test")
+    assert sm.returncode == 0 and "SMOKE_TEST_OK" in sm.stdout
 
 
 # --- 3. Mutation Testing Probes (Prove Gates Kill Injected Faults) ---

@@ -1,5 +1,6 @@
 /* PlansView — Plans -> Milestones -> Tasks -> Subtasks with Inline Edit, Pause & Milestone Rename */
-import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api.js?v=1.0.0";
+import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api.js?v=1.1.0";
+import { t } from "../lib/i18n.js?v=1.1.0";
 
 const { ref, watch } = window.Vue;
 
@@ -81,7 +82,10 @@ export default {
     }
 
     const setPlanStatus = (plan, st, msg = "") => runMutation(() => apiPatch(`/api/plans/${plan.id}`, { status: st }), msg);
-    const deletePlan = (planId) => runMutation(() => apiDelete(`/api/plans/${planId}`), "已删除计划");
+    const deletePlan = (planId) => {
+      if (!window.confirm(t("confirm_del_plan"))) return;
+      return runMutation(() => apiDelete(`/api/plans/${planId}`), "已删除计划");
+    };
 
     async function addMilestone(planId) {
       const t = (msDrafts.value[planId] || "").trim();

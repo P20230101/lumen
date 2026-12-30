@@ -1,5 +1,5 @@
 /* CollectionsView — Preprint-Aware Saved Literature Library + Markdown / Safe BibTeX / Citations Registry Export */
-import { apiGet, apiPatch } from "../lib/api.js?v=1.0.0";
+import { apiGet, apiPatch } from "../lib/api.js?v=1.1.0";
 
 const { ref, computed, watch, onMounted } = window.Vue;
 const PREPRINT_RE = /(?:arxiv|biorxiv|medrxiv|ssrn|researchsquare|psyarxiv|osf\.io|chemrxiv|techrxiv|socarxiv|eartharxiv|preprints\.org|zenodo|10\.48550\/|10\.1101\/|10\.21203\/rs\.|10\.31234\/|10\.31219\/|10\.31235\/|10\.31222\/|10\.36227\/|10\.20944\/|10\.5281\/zenodo)/i;

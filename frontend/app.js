@@ -1,18 +1,18 @@
-/* Lumen v1.0.0 — Root Application Orchestrator + Luminous Ambient Light Engine */
-import { apiGet, apiPost } from "./lib/api.js?v=1.0.0";
-import { uiLocale, t, toggleUiLocale, formatTodayLabel } from "./lib/i18n.js?v=1.0.0";
-import HomeView from "./views/HomeView.js?v=1.0.0";
-import TasksCalendarView from "./views/TasksCalendarView.js?v=1.0.0";
-import PlansView from "./views/PlansView.js?v=1.0.0";
-import FeedView from "./views/FeedView.js?v=1.0.0";
-import CollectionsView from "./views/CollectionsView.js?v=1.0.0";
-import FilesMountsView from "./views/FilesMountsView.js?v=1.0.0";
-import WorkflowView from "./views/WorkflowView.js?v=1.0.0";
-import MiniNoteView from "./views/MiniNoteView.js?v=1.0.0";
-import QuickSearchModal from "./components/QuickSearchModal.js?v=1.0.0";
-import AppearanceModal from "./components/AppearanceModal.js?v=1.0.0";
-import TaskEditModal from "./components/TaskEditModal.js?v=1.0.0";
-import DataBackupModal from "./components/DataBackupModal.js?v=1.0.0";
+/* Lumen v1.1.0 — Root Application Orchestrator + Luminous Ambient Light Engine */
+import { apiGet, apiPost } from "./lib/api.js?v=1.1.0";
+import { uiLocale, t, toggleUiLocale, formatTodayLabel } from "./lib/i18n.js?v=1.1.0";
+import HomeView from "./views/HomeView.js?v=1.1.0";
+import TasksCalendarView from "./views/TasksCalendarView.js?v=1.1.0";
+import PlansView from "./views/PlansView.js?v=1.1.0";
+import FeedView from "./views/FeedView.js?v=1.1.0";
+import CollectionsView from "./views/CollectionsView.js?v=1.1.0";
+import FilesMountsView from "./views/FilesMountsView.js?v=1.1.0";
+import WorkflowView from "./views/WorkflowView.js?v=1.1.0";
+import MiniNoteView from "./views/MiniNoteView.js?v=1.1.0";
+import QuickSearchModal from "./components/QuickSearchModal.js?v=1.1.0";
+import AppearanceModal from "./components/AppearanceModal.js?v=1.1.0";
+import TaskEditModal from "./components/TaskEditModal.js?v=1.1.0";
+import DataBackupModal from "./components/DataBackupModal.js?v=1.1.0";
 
 const { createApp, ref, computed, onMounted, onUnmounted } = window.Vue;
 
@@ -112,7 +112,7 @@ createApp({
         await apiPost("/api/prefs", { theme_mode: nextMode });
       } catch (err) {
         applyPrefs({ theme_mode: prevMode });
-        showToast(err?.message || "切换主题失败，已恢复原模式");
+        showToast(err?.message || t("toast_theme_err"));
       }
     }
 
@@ -131,7 +131,7 @@ createApp({
         mounts.value = m.items || [];
         tick.value += 1;
       } catch (err) {
-        showToast(err.message || "刷新数据失败");
+        showToast(err.message || t("toast_refresh_err"));
       }
     }
 
@@ -144,12 +144,12 @@ createApp({
       try {
         if (window.pywebview?.api?.open_mini_note) {
           await window.pywebview.api.open_mini_note();
-          showToast("已打开待办便签小窗");
+          showToast(t("toast_mini_ok"));
         } else {
           window.open("/?mode=mini", "lumen_mini", "width=360,height=520");
         }
       } catch (err) {
-        showToast(err?.message || "打开待办便签小窗失败");
+        showToast(err?.message || t("toast_mini_err"));
       }
     }
 

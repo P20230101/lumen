@@ -1,5 +1,5 @@
 /* MiniNoteView — Frosted Always-On-Top Desktop Sticky Note Window (Matches 图 5 6-Theme Cards) */
-import { apiGet, apiPatch, apiPost, prioClass, prioLabel } from "../lib/api.js?v=1.0.0";
+import { apiGet, apiPatch, apiPost, prioClass, prioLabel } from "../lib/api.js?v=1.1.0";
 
 const { ref, computed, onMounted } = window.Vue;
 const GROUPS = ["科研", "工作", "学习", "生活"];

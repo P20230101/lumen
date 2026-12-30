@@ -5,17 +5,25 @@ from datetime import datetime, timezone
 import os
 from pathlib import Path
 import stat
+import sys
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 APP_TITLE = "Lumen"
 DEFAULT_HOST = os.environ.get("LUMEN_HOST", "127.0.0.1").strip() or "127.0.0.1"
 DEFAULT_PORT = int(os.environ.get("LUMEN_PORT", "8766") or "8766")
 SERVER_BOOT_ID = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
 
-HUB_ROOT = Path(__file__).resolve().parents[1]
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+if IS_FROZEN:
+    HUB_ROOT = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent)).resolve()
+    APP_BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    HUB_ROOT = Path(__file__).resolve().parents[1]
+    APP_BASE_DIR = HUB_ROOT
+
 _ENV_DATA_DIR = os.environ.get("LUMEN_DATA_DIR", "").strip()
 _ENV_DB_PATH = os.environ.get("LUMEN_DB_PATH", "").strip()
-DATA_DIR = Path(_ENV_DATA_DIR).expanduser().resolve() if _ENV_DATA_DIR else (HUB_ROOT / "data")
+DATA_DIR = Path(_ENV_DATA_DIR).expanduser().resolve() if _ENV_DATA_DIR else (APP_BASE_DIR / "data")
 DB_PATH = Path(_ENV_DB_PATH).expanduser().resolve() if _ENV_DB_PATH else (DATA_DIR / "hub.sqlite3")
 FRONTEND_DIR = HUB_ROOT / "frontend"
 

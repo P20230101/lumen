@@ -28,7 +28,7 @@ jobs:
     steps:
       - name: Verify maintainer permission & validate issue number (anti-injection)
         id: guard
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           RAW_ISSUE: ${{ github.event.issue.number || inputs.issue_number }}
           ACTOR: ${{ github.actor }}
@@ -97,7 +97,7 @@ jobs:
 
       - name: Post automated triage receipt when AI secret is not configured
         if: steps.guard.outputs.authorized == 'true' && steps.ai_ready.outputs.enabled != 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           ISSUE_NUM: ${{ steps.guard.outputs.issue_num }}
           BASELINE_EXIT: ${{ steps.baseline.outputs.exit_code }}
@@ -130,7 +130,7 @@ jobs:
 
       - name: Fetch issue payload to read-only temp file (no AI execution)
         if: steps.guard.outputs.authorized == 'true' && steps.ai_ready.outputs.enabled == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           ISSUE_NUM: ${{ steps.guard.outputs.issue_num }}
         with:
